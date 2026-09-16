@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 
 export async function GET() {
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const appUrl = rawAppUrl.replace(/\/+$/, '');
 
   if (!googleClientId) {
     return NextResponse.redirect(new URL('/auth/signin?error=oauth_disabled', appUrl));

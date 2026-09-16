@@ -57,7 +57,8 @@ export async function GET(req: Request) {
     const state = searchParams.get('state');
     const error = searchParams.get('error');
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = rawAppUrl.replace(/\/+$/, '');
 
     if (error) {
       return NextResponse.redirect(new URL(`/auth/signin?error=oauth_denied`, appUrl));

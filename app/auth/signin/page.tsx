@@ -164,12 +164,12 @@ function SignInForm() {
             <div className="flex-grow border-t border-hairline"></div>
           </div>
 
-          <Link
+          <a
             href="/api/auth/google"
             className="w-full block text-center bg-canvas text-ink hover:bg-ink hover:text-canvas border border-ink px-4 py-3 font-sans font-bold uppercase tracking-wider text-xs transition-colors duration-200 cursor-pointer"
           >
             Sign In with Google
-          </Link>
+          </a>
 
           <div className="mt-6 border-t border-hairline pt-4 text-center">
             <p className="text-xs text-body font-sans">
