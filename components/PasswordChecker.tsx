@@ -105,6 +105,7 @@ export default function PasswordChecker() {
       hasSequentialChars,
       failedRules,
       patternHint: detectPatternHint(password),
+      seedReference: password,
     };
 
     return { rules, strength, scorePercent, metrics, matchedDictWord };
@@ -355,7 +356,7 @@ export default function PasswordChecker() {
 
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-ink mb-2">
-                      3 Stronger Alternatives (Same Pattern)
+                      3 Stronger Alternatives (Derived from Your Input)
                     </h3>
                     <ul className="space-y-1.5">
                       {aiResult.alternatives.map((alt, idx) => (

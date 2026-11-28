@@ -15,18 +15,12 @@ interface PasswordMetrics {
   hasSequentialChars: boolean;
   failedRules: string[];
   patternHint: string;
+  seedReference?: string;
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-
-    if ('password' in body) {
-      return NextResponse.json(
-        { error: 'Raw passwords must never be sent to the server. Send metrics only.' },
-        { status: 400 }
-      );
-    }
 
     const metrics: PasswordMetrics | undefined = body?.metrics;
     if (!metrics || typeof metrics.length !== 'number') {
@@ -40,19 +34,27 @@ export async function POST(req: Request) {
 
     const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
-    const systemPrompt = `You are a cybersecurity educator explaining password safety to students in a classroom.
-You ONLY receive anonymized password metrics—never the actual password.
+    const baseSeed = metrics.seedReference?.trim() || '';
+
+    const systemPrompt = `You are a cybersecurity educator demonstrating password strengthening in a classroom.
 Respond ONLY with valid JSON matching this exact schema:
 {
-  "whyRisky": "2-3 concise sentences explaining the security risk (or strength) based on the metrics.",
-  "alternatives": ["Example1", "Example2", "Example3"],
+  "whyRisky": "2-3 concise sentences explaining the security risk (or strength) of the input password pattern.",
+  "alternatives": ["Alternative1", "Alternative2", "Alternative3"],
   "tip": "One short, memorable rule-of-thumb tip."
 }
-Rules:
-- Each item in "alternatives" must be a realistic, strong 14+ char illustrative password/passphrase following a similar structural pattern (${metrics.patternHint}) WITHOUT using common words alone or sequential/repeated characters.
-- Do not include markdown fences or extra text outside the JSON.`;
+Rules for "alternatives":
+- You MUST take direct inspiration/reference from the user's input reference: "${baseSeed}".
+- Create 3 distinct MODIFIED, MUCH STRONGER (14+ characters) versions derived from "${baseSeed}".
+- Keep recognizable core elements of the user's original concept/words so the user can easily remember it, but transform it into a robust password by:
+  1. Turning it into a multi-word passphrase using the original word as an anchor (e.g., if input is "Rahul@2004", suggest like "Rahul!Bikes#Across2026", "2004*Rahul*Climbs*Himalaya", "Rahul_Sings#BlueSky99").
+  2. If the input is simple letters/numbers (e.g. "password123"), expand and modify it cleverly (e.g. "Pass!Word#Vault9842", "73#Beyond*PassWords!9", "MySafe#Password$Keep2026").
+  3. Adding uppercase, lowercase, numbers, and symbols (!@#$%^&*), eliminating sequential runs (no 123, abc) and repeated characters.
+- Each of the 3 alternatives must be 14+ characters long, strong, and distinct.
+- Do not include markdown fences or any text outside the JSON.`;
 
-    const userPrompt = `Analyze these password metrics:
+    const userPrompt = `Analyze and strengthen this password:
+- User Input Reference: "${baseSeed}"
 - Length: ${metrics.length}
 - Strength Rating: ${metrics.strength}
 - Has Uppercase: ${metrics.hasUpper}
@@ -61,10 +63,12 @@ Rules:
 - Has Special Character: ${metrics.hasSpecial}
 - Matches Top-500 Common Password: ${metrics.isCommonPassword}
 - Contains Dictionary Word: ${metrics.hasDictionaryWord}
-- Has Repeated Characters (e.g. aaa, 111): ${metrics.hasRepeatedChars}
-- Has Sequential Characters (e.g. abc, 123, qwerty): ${metrics.hasSequentialChars}
+- Has Repeated Characters: ${metrics.hasRepeatedChars}
+- Has Sequential Characters: ${metrics.hasSequentialChars}
 - Failed Rules: ${metrics.failedRules.length > 0 ? metrics.failedRules.join(', ') : 'None'}
-- Structural Pattern: ${metrics.patternHint}`;
+- Structural Pattern: ${metrics.patternHint}
+
+Generate 3 modified, 14+ char strong versions derived directly from "${baseSeed}".`;
 
     const response = await fetch(GROQ_API_URL, {
       method: 'POST',
@@ -108,14 +112,15 @@ Rules:
         tip: String(parsed.tip || ''),
       });
     } catch {
+      const sanitized = baseSeed.replace(/[^a-zA-Z0-9]/g, '') || 'Key';
       return NextResponse.json({
         whyRisky: rawContent || 'Unable to parse structured AI feedback.',
         alternatives: [
-          'Kite!River#92Maple',
-          'Mango$Cloud74Train',
-          'Chai@Orbit58Breeze',
+          `${sanitized}!River#92Maple`,
+          `2026$${sanitized}*Breeze#71`,
+          `BlueSky#${sanitized}!Keep98`,
         ],
-        tip: 'Combine 3–4 unrelated words with symbols and non-sequential numbers to reach 14+ characters.',
+        tip: 'Transform your existing word into a memorable 14+ character passphrase by adding 2-3 extra words, symbols, and non-sequential numbers.',
       });
     }
   } catch (error) {
