@@ -1,24 +1,64 @@
-import { PrismaClient, Role, Difficulty, ScenarioType } from '@prisma/client';
+import { PrismaClient, Role, Difficulty, ScenarioType, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import {
+  WHATSAPP_SCENARIOS,
+  UPI_SCENARIOS,
+  JOB_OFFER_SCENARIOS,
+  SMS_EXTENSION_SCENARIOS,
+  SeedScenario,
+} from './seedData';
 
 const prisma = new PrismaClient();
 
+async function upsertScenario({ data }: { data: SeedScenario }) {
+  const existing = await prisma.scenario.findFirst({
+    where: { title: data.title, type: data.type },
+  });
+  const payload = {
+    title: data.title,
+    type: data.type,
+    difficulty: data.difficulty,
+    isPhishing: data.isPhishing,
+    explanation: data.explanation,
+    content: data.content as Prisma.InputJsonValue,
+    suspiciousElements: data.suspiciousElements as Prisma.InputJsonValue,
+  };
+  if (existing) {
+    return prisma.scenario.update({ where: { id: existing.id }, data: payload });
+  }
+  return prisma.scenario.create({ data: payload });
+}
+
+async function upsertIncident({
+  data,
+}: {
+  data: {
+    title: string;
+    category: string;
+    year: number;
+    description: string;
+    impact: string;
+    prevention: string;
+  };
+}) {
+  const existing = await prisma.cyberIncident.findFirst({
+    where: { title: data.title },
+  });
+  if (existing) return existing;
+  return prisma.cyberIncident.create({ data });
+}
+
 async function main() {
-  console.log('Seeding database...');
+  console.log('Seeding database (non-destructive upsert)...');
 
-  // Clean existing data
-  await prisma.certificate.deleteMany({});
-  await prisma.feedback.deleteMany({});
-  await prisma.session.deleteMany({});
-  await prisma.scenario.deleteMany({});
-  await prisma.user.deleteMany({});
-
-  // Create default users
+  // Upsert default users without deleting existing sessions/certificates
   const adminPasswordHash = await bcrypt.hash('AdminPass123!', 10);
   const userPasswordHash = await bcrypt.hash('UserPass123!', 10);
 
-  const admin = await prisma.user.create({
-    data: {
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@cybertraining.com' },
+    update: {},
+    create: {
       email: 'admin@cybertraining.com',
       name: 'System Admin',
       passwordHash: adminPasswordHash,
@@ -26,8 +66,10 @@ async function main() {
     },
   });
 
-  const user = await prisma.user.create({
-    data: {
+  const user = await prisma.user.upsert({
+    where: { email: 'user@cybertraining.com' },
+    update: {},
+    create: {
       email: 'user@cybertraining.com',
       name: 'John Doe',
       passwordHash: userPasswordHash,
@@ -35,13 +77,13 @@ async function main() {
     },
   });
 
-  console.log(`Created admin: ${admin.email}`);
-  console.log(`Created user: ${user.email}`);
+  console.log(`Admin ready: ${admin.email}`);
+  console.log(`User ready: ${user.email}`);
 
   // ========== EMAIL SCENARIOS (3) ==========
 
   // 1. Phishing Email: PayPal Typo Squatting
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Suspicious PayPal Security Alert',
       type: ScenarioType.EMAIL,
@@ -86,7 +128,7 @@ async function main() {
   });
 
   // 2. Legitimate Email: GitHub Security Alert
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'GitHub API Key Expiration Alert',
       type: ScenarioType.EMAIL,
@@ -106,7 +148,7 @@ async function main() {
   });
 
   // 3. Phishing Email: Corporate HR Annual Bonus Form
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Corporate HR Bonus Compensation Review',
       type: ScenarioType.EMAIL,
@@ -153,7 +195,7 @@ async function main() {
   // ========== SMS SCENARIOS (2) ==========
 
   // 4. Phishing SMS: Bank OTP Verification Scam
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Bank of America OTP Verification SMS',
       type: ScenarioType.SMS,
@@ -190,7 +232,7 @@ async function main() {
   });
 
   // 5. Legitimate SMS: Amazon Shipping Notification
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Amazon Package Shipping Notification',
       type: ScenarioType.SMS,
@@ -210,7 +252,7 @@ async function main() {
   // ========== FAKE AD SCENARIOS (3) ==========
 
   // 6. Phishing Fake Ad: Too-Good-To-Be-True iPhone Deal
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Too-Good-To-Be-True iPhone Flash Sale Ad',
       type: ScenarioType.FAKE_AD,
@@ -254,7 +296,7 @@ async function main() {
   });
 
   // 7. Legitimate Fake Ad: Nike Running Shoes Promotion
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Nike Running Shoes Official Promotion',
       type: ScenarioType.FAKE_AD,
@@ -273,7 +315,7 @@ async function main() {
   });
 
   // 8. Phishing Fake Ad: Fake Netflix Subscription Renewal
-  await prisma.scenario.create({
+  await upsertScenario({
     data: {
       title: 'Netflix Subscription Expired - Renewal Scam',
       type: ScenarioType.FAKE_AD,
@@ -312,7 +354,7 @@ async function main() {
 
   // ========== CYBER INCIDENTS ==========
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: '2016 Netflix Phishing Campaign',
       category: 'Phishing Email',
@@ -323,7 +365,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Google Docs Phishing Attack 2017',
       category: 'Phishing Email',
@@ -334,7 +376,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Twitter CEO Jack Dorsey SIM Swap 2019',
       category: 'OTP Scam',
@@ -345,7 +387,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Facebook Data Breach 2021',
       category: 'Data Breach',
@@ -356,7 +398,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Twitter Bitcoin Scam 2020',
       category: 'Domain Spoofing',
@@ -367,7 +409,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Google Play Store Malicious Apps 2022',
       category: 'Fake Ads',
@@ -378,7 +420,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Amazon Prime Phishing SMS 2023',
       category: 'OTP Scam',
@@ -389,7 +431,7 @@ async function main() {
     }
   });
 
-  await prisma.cyberIncident.create({
+  await upsertIncident({
     data: {
       title: 'Google OAuth Phishing Campaign 2024',
       category: 'Domain Spoofing',
@@ -400,7 +442,21 @@ async function main() {
     }
   });
 
-  console.log('Successfully seeded database! 3 Email, 2 SMS, 3 Fake Ad scenarios + 8 Cyber Incidents created.');
+  // ========== NEW MODULES: WHATSAPP (10), UPI (10), JOB OFFER (10), SMS EXTENSION (10) ==========
+  const extensionScenarios = [
+    ...WHATSAPP_SCENARIOS,
+    ...UPI_SCENARIOS,
+    ...JOB_OFFER_SCENARIOS,
+    ...SMS_EXTENSION_SCENARIOS,
+  ];
+
+  for (const scenario of extensionScenarios) {
+    await upsertScenario({ data: scenario });
+  }
+
+  console.log(
+    `Successfully seeded database! 3 Email, 12 SMS, 3 Fake Ad, ${WHATSAPP_SCENARIOS.length} WhatsApp, ${UPI_SCENARIOS.length} UPI, ${JOB_OFFER_SCENARIOS.length} Job Offer scenarios + 8 Cyber Incidents ready.`
+  );
 }
 
 main()

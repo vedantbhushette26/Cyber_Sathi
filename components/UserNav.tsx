@@ -45,8 +45,9 @@ export default function UserNav() {
 
   if (loading) {
     return (
-      <nav className="flex items-center gap-6 text-sm font-bold tracking-wider uppercase font-sans">
+      <nav className="flex items-center gap-4 text-xs font-bold tracking-wider uppercase font-sans">
         <Link href="/" className="hover:text-link transition-colors">Home</Link>
+        <Link href="/password-check" className="hover:text-link transition-colors">Password Check</Link>
       </nav>
     );
   }
@@ -54,8 +55,9 @@ export default function UserNav() {
   return (
     <>
       {/* Left Nav */}
-      <nav className="flex items-center gap-6 text-sm font-bold tracking-wider uppercase font-sans">
+      <nav className="flex items-center gap-4 xl:gap-5 text-xs font-bold tracking-wider uppercase font-sans">
         <Link href="/" className="hover:text-link transition-colors">Home</Link>
+        <Link href="/password-check" className="hover:text-link transition-colors hidden sm:inline">Password Check</Link>
         {user && (
           <>
             <Link href="/dashboard" className="hover:text-link transition-colors">Dashboard</Link>

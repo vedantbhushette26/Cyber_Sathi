@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
+import { ScenarioTypeValue } from './SimulatorHighlight';
+
 interface SuspiciousElement {
   id: string;
   target: string;
@@ -12,7 +14,7 @@ interface SuspiciousElement {
 interface Scenario {
   id: string;
   title: string;
-  type: 'EMAIL' | 'WEBPAGE' | 'SMS' | 'FAKE_AD';
+  type: ScenarioTypeValue;
   difficulty: 'EASY' | 'MEDIUM' | 'HARD';
   isPhishing: boolean;
   explanation: string;
@@ -27,7 +29,7 @@ export default function AdminDashboard() {
 
   // Form states
   const [title, setTitle] = useState('');
-  const [type, setType] = useState<'EMAIL' | 'WEBPAGE' | 'SMS' | 'FAKE_AD'>('EMAIL');
+  const [type, setType] = useState<ScenarioTypeValue>('EMAIL');
   const [difficulty, setDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD'>('EASY');
   const [isPhishing, setIsPhishing] = useState(true);
   const [explanation, setExplanation] = useState('');
@@ -159,6 +161,31 @@ export default function AdminDashboard() {
         adBody: adBody,
         adCTA: adCTA || 'Learn More',
         adPrice: adPrice || '',
+      };
+    } else if (type === 'WHATSAPP') {
+      content = {
+        senderName: emailSenderName || 'WhatsApp Contact',
+        senderPhone: smsSenderPhone,
+        message: smsMessage,
+        date: 'Today',
+      };
+    } else if (type === 'UPI') {
+      content = {
+        upiApp: 'GPay',
+        upiMode: 'COLLECT_REQUEST',
+        upiSenderName: emailSenderName,
+        upiId: emailSender,
+        upiAmount: adPrice || '₹1,000',
+        upiNote: smsMessage,
+      };
+    } else if (type === 'JOB_OFFER') {
+      content = {
+        jobPlatform: 'LinkedIn',
+        jobTitle: emailSubject || title,
+        jobCompany: webCompany,
+        jobSalary: adPrice || '₹6 LPA',
+        jobContactEmail: emailSender,
+        jobDescription: emailBody,
       };
     }
 
@@ -308,13 +335,16 @@ export default function AdminDashboard() {
                 </label>
                 <select
                   value={type}
-                  onChange={(e) => setType(e.target.value as 'EMAIL' | 'WEBPAGE' | 'SMS' | 'FAKE_AD')}
+                  onChange={(e) => setType(e.target.value as ScenarioTypeValue)}
                   className="w-full bg-canvas text-ink border border-hairline px-2 py-2 rounded-none outline-none focus:border-ink"
                 >
                   <option value="EMAIL">Email</option>
                   <option value="WEBPAGE">Webpage</option>
                   <option value="SMS">SMS / Text Message</option>
                   <option value="FAKE_AD">Fake Advertisement</option>
+                  <option value="WHATSAPP">WhatsApp</option>
+                  <option value="UPI">UPI Payment</option>
+                  <option value="JOB_OFFER">Job Offer</option>
                 </select>
               </div>
 
@@ -613,6 +643,102 @@ export default function AdminDashboard() {
                   onChange={(e) => setAdCTA(e.target.value)}
                   placeholder="e.g. Buy Now - Limited Stock"
                   className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink"
+                />
+              </div>
+            </div>
+          )}
+
+          {(type === 'WHATSAPP' || type === 'UPI' || type === 'JOB_OFFER') && (
+            <div className="border border-hairline p-6 space-y-4 bg-canvas-soft">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-body border-b border-hairline pb-2 mb-4">
+                {type.replace('_', ' ')} Content Parameters
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    {type === 'JOB_OFFER' ? 'Company Name' : 'Sender / Display Name'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={type === 'JOB_OFFER' ? webCompany : emailSenderName}
+                    onChange={(e) =>
+                      type === 'JOB_OFFER'
+                        ? setWebCompany(e.target.value)
+                        : setEmailSenderName(e.target.value)
+                    }
+                    className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    {type === 'WHATSAPP'
+                      ? 'Sender Phone'
+                      : type === 'UPI'
+                      ? 'UPI ID'
+                      : 'Recruiter Email'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={type === 'WHATSAPP' ? smsSenderPhone : emailSender}
+                    onChange={(e) =>
+                      type === 'WHATSAPP'
+                        ? setSmsSenderPhone(e.target.value)
+                        : setEmailSender(e.target.value)
+                    }
+                    className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink"
+                  />
+                </div>
+              </div>
+              {type !== 'WHATSAPP' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                      {type === 'UPI' ? 'Amount (e.g. ₹5,000)' : 'Salary / Package'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={adPrice}
+                      onChange={(e) => setAdPrice(e.target.value)}
+                      className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink"
+                    />
+                  </div>
+                  {type === 'JOB_OFFER' && (
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                        Job Title
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={emailSubject}
+                        onChange={(e) => setEmailSubject(e.target.value)}
+                        className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  {type === 'WHATSAPP'
+                    ? 'Message Text'
+                    : type === 'UPI'
+                    ? 'Transaction Note'
+                    : 'Job Description'}
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={type === 'JOB_OFFER' ? emailBody : smsMessage}
+                  onChange={(e) =>
+                    type === 'JOB_OFFER'
+                      ? setEmailBody(e.target.value)
+                      : setSmsMessage(e.target.value)
+                  }
+                  className="w-full bg-canvas text-ink border border-hairline px-3 py-2 outline-none focus:border-ink font-sans text-sm"
                 />
               </div>
             </div>

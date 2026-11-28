@@ -114,5 +114,8 @@ function getScenarioCategory(scenario: { title: string; type: string }): string 
   if (type === 'EMAIL') return 'Phishing Email';
   if (type === 'SMS') return 'SMS Phishing';
   if (type === 'FAKE_AD') return 'Fake Ads';
+  if (type === 'WHATSAPP') return 'WhatsApp Scams';
+  if (type === 'UPI') return 'UPI Fraud';
+  if (type === 'JOB_OFFER') return 'Fake Job Offers';
   return 'General Security';
 }

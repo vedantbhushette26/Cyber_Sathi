@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { ScenarioType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+
+const VALID_SCENARIO_TYPES = new Set<string>(Object.values(ScenarioType));
 
 export async function GET(req: Request) {
   try {
@@ -11,22 +14,29 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get('mode'); // 'all' or 'random'
-    const limit = parseInt(searchParams.get('limit') || '3');
+    const limit = parseInt(searchParams.get('limit') || '3', 10);
+    const typeParam = searchParams.get('type');
+    const typeFilter =
+      typeParam && VALID_SCENARIO_TYPES.has(typeParam)
+        ? (typeParam as ScenarioType)
+        : undefined;
 
     if (mode === 'random') {
-      const count = await prisma.scenario.count();
-      if (count === 0) return NextResponse.json([]);
-
-      // Fetch all IDs, select random ones, then fetch details
+      const where = typeFilter ? { type: typeFilter } : undefined;
       const scenarios = await prisma.scenario.findMany({
-        select: { id: true }
+        where,
+        select: { id: true },
       });
-      
+
+      if (scenarios.length === 0) return NextResponse.json([]);
+
       const shuffled = scenarios.sort(() => 0.5 - Math.random());
-      const selectedIds = shuffled.slice(0, Math.min(limit, count)).map(s => s.id);
+      const selectedIds = shuffled
+        .slice(0, Math.min(Number.isNaN(limit) ? 8 : limit, scenarios.length))
+        .map((s) => s.id);
 
       const randomScenarios = await prisma.scenario.findMany({
-        where: { id: { in: selectedIds } }
+        where: { id: { in: selectedIds } },
       });
 
       return NextResponse.json(randomScenarios);

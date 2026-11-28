@@ -23,6 +23,9 @@ enum ScenarioType {
   WEBPAGE
   SMS
   FAKE_AD
+  WHATSAPP
+  UPI
+  JOB_OFFER
 }
 
 model User {

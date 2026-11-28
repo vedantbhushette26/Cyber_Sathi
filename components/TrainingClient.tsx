@@ -2,81 +2,88 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ShieldCheck, ArrowRight, Check, X, ShieldAlert, Shield, Lock, Radar } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AlertTriangle, ShieldCheck, ArrowRight, ShieldAlert, Lock, Radar } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  HighlightText,
+  Scenario,
+  SuspiciousElement,
+} from './SimulatorHighlight';
+import WhatsAppSimulator from './WhatsAppSimulator';
+import UPISimulator from './UPISimulator';
+import JobOfferSimulator from './JobOfferSimulator';
 
-interface SuspiciousElement {
-  id: string;
-  target: string;
-  label: string;
-  explanation: string;
+interface SessionResultItem {
+  scenarioId: string;
+  userClassification: boolean;
+  flaggedElements: string[];
 }
 
-interface ScenarioContent {
-  sender?: string;
-  senderName?: string;
-  recipient?: string;
-  subject?: string;
-  date?: string;
-  body?: string;
-  url?: string;
-  pageTitle?: string;
-  company?: string;
-  bodyHtml?: string;
-  senderPhone?: string;
-  recipientPhone?: string;
-  message?: string;
-  adHeadline?: string;
-  adBody?: string;
-  adCTA?: string;
-  adImage?: string;
-  adSource?: string;
-  adPrice?: string;
-}
+const TRAINING_MODULES = [
+  { id: 'ALL', label: 'All Mixed', limit: 8 },
+  { id: 'WHATSAPP', label: 'WhatsApp Scams', limit: 10 },
+  { id: 'UPI', label: 'UPI Frauds', limit: 10 },
+  { id: 'JOB_OFFER', label: 'Job Offers', limit: 10 },
+  { id: 'SMS', label: 'SMS Phishing', limit: 10 },
+  { id: 'EMAIL', label: 'Emails', limit: 8 },
+  { id: 'FAKE_AD', label: 'Fake Ads', limit: 8 },
+];
 
-interface Scenario {
-  id: string;
-  title: string;
-  type: 'EMAIL' | 'WEBPAGE' | 'SMS' | 'FAKE_AD';
-  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
-  isPhishing: boolean;
-  explanation: string;
-  content: ScenarioContent;
-  suspiciousElements: SuspiciousElement[];
-}
-
-export default function TrainingClient() {
+export default function TrainingClient({
+  initialModule = 'ALL',
+}: {
+  initialModule?: string;
+}) {
   const router = useRouter();
+  const [selectedModule, setSelectedModule] = useState(initialModule);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  
+
   // Attempt states
   const [flaggedElements, setFlaggedElements] = useState<string[]>([]);
   const [userClassification, setUserClassification] = useState<boolean | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [sessionResults, setSessionResults] = useState<any[]>([]);
-  
+  const [sessionResults, setSessionResults] = useState<SessionResultItem[]>([]);
+
   // Session completion state
   const [submittingSession, setSubmittingSession] = useState(false);
 
+  const handleSelectModule = (modId: string) => {
+    if (modId === selectedModule) return;
+    setLoading(true);
+    setCurrentIndex(0);
+    setFlaggedElements([]);
+    setUserClassification(null);
+    setSubmitted(false);
+    setSessionResults([]);
+    setSelectedModule(modId);
+  };
+
   useEffect(() => {
-    // Fetch all 8 scenarios per training session
-    const loadScenarios = async () => {
-      try {
-        const res = await fetch('/api/scenarios?mode=random&limit=8');
-        if (res.ok) {
-          const data = await res.json();
-          setScenarios(data);
-        }
-      } catch (err) {
+    let cancelled = false;
+    const modConfig = TRAINING_MODULES.find((m) => m.id === selectedModule) || TRAINING_MODULES[0];
+    const query =
+      selectedModule === 'ALL'
+        ? `/api/scenarios?mode=random&limit=${modConfig.limit}`
+        : `/api/scenarios?mode=random&limit=${modConfig.limit}&type=${selectedModule}`;
+
+    fetch(query)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled) setScenarios(data);
+      })
+      .catch((err) => {
         console.error('Error loading training scenarios:', err);
-      } finally {
-        setLoading(false);
-      }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    loadScenarios();
-  }, []);
+  }, [selectedModule]);
 
   const toggleFlag = (id: string) => {
     if (flaggedElements.includes(id)) {
@@ -111,7 +118,7 @@ export default function TrainingClient() {
     }
   };
 
-  const submitSession = async (results: any[]) => {
+  const submitSession = async (results: SessionResultItem[]) => {
     setSubmittingSession(true);
     try {
       const res = await fetch('/api/sessions', {
@@ -136,13 +143,43 @@ export default function TrainingClient() {
     }
   };
 
+  const moduleSelectorBar = (
+    <div className="border-b border-hairline bg-canvas px-6 py-3">
+      <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-body mr-2 shrink-0">
+          Module:
+        </span>
+        {TRAINING_MODULES.map((mod) => {
+          const active = selectedModule === mod.id;
+          return (
+            <button
+              key={mod.id}
+              type="button"
+              onClick={() => handleSelectModule(mod.id)}
+              className={`px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border transition-colors shrink-0 cursor-pointer rounded-none ${
+                active
+                  ? 'bg-ink text-canvas border-ink'
+                  : 'bg-canvas text-ink border-hairline hover:border-ink'
+              }`}
+            >
+              {mod.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center py-24 bg-canvas font-sans">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-ink border-t-transparent animate-spin mx-auto mb-6"></div>
-          <h2 className="font-display text-xl uppercase tracking-wider">Synchronizing Scenarios...</h2>
-          <p className="text-xs text-body mt-2">Loading interactive modules from cybersecurity databank.</p>
+      <div className="flex-1 bg-canvas flex flex-col font-sans">
+        {moduleSelectorBar}
+        <div className="flex-1 flex flex-col items-center justify-center py-24">
+          <div className="text-center">
+            <div className="w-12 h-12 border-4 border-ink border-t-transparent animate-spin mx-auto mb-6"></div>
+            <h2 className="font-display text-xl uppercase tracking-wider">Synchronizing Scenarios...</h2>
+            <p className="text-xs text-body mt-2">Loading interactive modules from cybersecurity databank.</p>
+          </div>
         </div>
       </div>
     );
@@ -150,18 +187,21 @@ export default function TrainingClient() {
 
   if (scenarios.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center py-24 bg-canvas text-center px-6">
-        <ShieldAlert className="w-16 h-16 text-body mb-6" />
-        <h2 className="font-display text-2xl uppercase tracking-wider mb-2">No Scenarios Available</h2>
-        <p className="text-sm text-body max-w-md mx-auto mb-6">
-          The threat databank is currently empty. Ask an administrator to upload scenarios or seed the database.
-        </p>
-        <button
-          onClick={() => router.push('/dashboard')}
-          className="border border-ink px-6 py-3 text-xs font-bold uppercase tracking-wider hover:bg-ink hover:text-canvas transition-colors duration-150"
-        >
-          Return to Dashboard
-        </button>
+      <div className="flex-1 bg-canvas flex flex-col">
+        {moduleSelectorBar}
+        <div className="flex-1 flex flex-col items-center justify-center py-24 text-center px-6">
+          <ShieldAlert className="w-16 h-16 text-body mb-6" />
+          <h2 className="font-display text-2xl uppercase tracking-wider mb-2">No Scenarios Available</h2>
+          <p className="text-sm text-body max-w-md mx-auto mb-6">
+            No scenarios found for this module yet. Switch modules above or seed the database.
+          </p>
+          <button
+            onClick={() => router.push('/dashboard')}
+            className="border border-ink px-6 py-3 text-xs font-bold uppercase tracking-wider hover:bg-ink hover:text-canvas transition-colors duration-150 cursor-pointer"
+          >
+            Return to Dashboard
+          </button>
+        </div>
       </div>
     );
   }
@@ -169,86 +209,25 @@ export default function TrainingClient() {
   const scenario = scenarios[currentIndex];
   const isCorrectClassification = userClassification === scenario.isPhishing;
 
-  // Split texts by targets to make them interactive clickable inline spans
   const parseAndHighlight = (
     text: string,
     elementsList: SuspiciousElement[],
-    textClass: string = "font-serif"
-  ) => {
-    if (!text || elementsList.length === 0) return <span className={textClass}>{text}</span>;
-
-    // Sort by target string length descending to avoid sub-string replacement conflict
-    const sortedEls = [...elementsList].sort((a, b) => b.target.length - a.target.length);
-    
-    let textParts = [{ text, isTarget: false, id: '', label: '', explanation: '' }];
-
-    sortedEls.forEach(el => {
-      const newParts: typeof textParts = [];
-      textParts.forEach(part => {
-        if (part.isTarget) {
-          newParts.push(part);
-          return;
-        }
-
-        const index = part.text.indexOf(el.target);
-        if (index === -1) {
-          newParts.push(part);
-        } else {
-          if (index > 0) {
-            newParts.push({ text: part.text.substring(0, index), isTarget: false, id: '', label: '', explanation: '' });
-          }
-          newParts.push({
-            text: el.target,
-            isTarget: true,
-            id: el.id,
-            label: el.label,
-            explanation: el.explanation
-          });
-          if (index + el.target.length < part.text.length) {
-            newParts.push({ text: part.text.substring(index + el.target.length), isTarget: false, id: '', label: '', explanation: '' });
-          }
-        }
-      });
-      textParts = newParts;
-    });
-
-    return (
-      <span className={textClass}>
-        {textParts.map((part, idx) => {
-          if (part.isTarget) {
-            const isFlagged = flaggedElements.includes(part.id);
-            const isAnomalous = scenario.isPhishing;
-            
-            let classes = "phishing-highlight-target";
-            if (isFlagged) classes += " flagged";
-            
-            if (submitted) {
-              if (isAnomalous) {
-                classes += " reveal-correct";
-              } else {
-                classes += " reveal-missed";
-              }
-            }
-
-            return (
-              <span
-                key={idx}
-                onClick={() => !submitted && toggleFlag(part.id)}
-                className={classes}
-                title={submitted ? `${part.label}: ${part.explanation}` : "Click to flag as suspicious"}
-              >
-                {part.text}
-              </span>
-            );
-          }
-          return <span key={idx}>{part.text}</span>;
-        })}
-      </span>
-    );
-  };
+    textClass: string = 'font-serif'
+  ) => (
+    <HighlightText
+      text={text}
+      elementsList={elementsList}
+      flaggedElements={flaggedElements}
+      submitted={submitted}
+      isPhishing={scenario.isPhishing}
+      onToggleFlag={toggleFlag}
+      textClass={textClass}
+    />
+  );
 
   return (
     <div className="flex-1 bg-canvas flex flex-col">
+      {moduleSelectorBar}
       
       {/* Session Progress Header */}
       <div className="border-b border-hairline py-4 px-6 bg-canvas-soft flex items-center justify-between text-xs font-bold font-sans uppercase">
@@ -298,7 +277,29 @@ export default function TrainingClient() {
         {/* Scenario Simulator View (Left, col-span-2) */}
         <div className="lg:col-span-2 border-r border-hairline p-6 flex flex-col justify-center">
           
-          {scenario.type === 'EMAIL' ? (
+          {scenario.type === 'WHATSAPP' ? (
+            <WhatsAppSimulator
+              scenario={scenario}
+              flaggedElements={flaggedElements}
+              submitted={submitted}
+              onToggleFlag={toggleFlag}
+            />
+          ) : scenario.type === 'UPI' ? (
+            <UPISimulator
+              key={scenario.id}
+              scenario={scenario}
+              flaggedElements={flaggedElements}
+              submitted={submitted}
+              onToggleFlag={toggleFlag}
+            />
+          ) : scenario.type === 'JOB_OFFER' ? (
+            <JobOfferSimulator
+              scenario={scenario}
+              flaggedElements={flaggedElements}
+              submitted={submitted}
+              onToggleFlag={toggleFlag}
+            />
+          ) : scenario.type === 'EMAIL' ? (
             /* Email client simulator */
             <div className="border border-ink bg-canvas w-full max-w-4xl mx-auto shadow-none">
               
@@ -371,7 +372,11 @@ export default function TrainingClient() {
 
               {/* Message header */}
               <div className="bg-canvas-soft border-b border-ink px-4 py-3 text-center">
-                <span className="text-xs font-bold font-mono text-ink">{scenario.content.senderPhone}</span>
+                {parseAndHighlight(
+                  scenario.content.senderPhone || '',
+                  scenario.suspiciousElements,
+                  "text-xs font-bold font-mono text-ink"
+                )}
               </div>
 
               {/* Message thread */}

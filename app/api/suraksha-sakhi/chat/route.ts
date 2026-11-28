@@ -293,5 +293,8 @@ function getScenarioCategory(scenario: { title: string; type: string }): string 
   if (scenario.type === 'EMAIL') return 'Phishing Email';
   if (scenario.type === 'SMS') return 'SMS Phishing';
   if (scenario.type === 'FAKE_AD') return 'Fake Ads';
+  if (scenario.type === 'WHATSAPP') return 'WhatsApp Scams';
+  if (scenario.type === 'UPI') return 'UPI Fraud';
+  if (scenario.type === 'JOB_OFFER') return 'Fake Job Offers';
   return 'General Security';
 }

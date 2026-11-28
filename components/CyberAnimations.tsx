@@ -141,7 +141,7 @@ export function ThreatBanner() {
 
 export function SecurityFooter() {
   const items = [
-    { icon: ShieldCheck, text: 'Zero Trust Architecture' },
+    { icon: ShieldCheck, text: 'Trust worthy Architecture' },
     { icon: Lock, text: 'End-to-End Encryption' },
     { icon: Eye, text: 'Continuous Monitoring' },
     { icon: Radar, text: '24/7 Threat Detection' },
