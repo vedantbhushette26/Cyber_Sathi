@@ -184,7 +184,7 @@ export default async function CertificatePage({ params }: PageProps) {
           {/* Certificate Logo */}
           <div className="mb-6 flex flex-col items-center">
             <span className="font-display text-2xl font-extrabold tracking-tighter uppercase text-ink mb-1 select-none">
-              CYBER·SECURE
+              SCAM·SAMJHO
             </span>
             <div className="text-[9px] uppercase font-mono tracking-widest text-body">
               Verification Authority // Established 2026

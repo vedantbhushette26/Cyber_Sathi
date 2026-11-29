@@ -20,7 +20,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "CYBER SECURE | Phishing Awareness Portal",
+  title: "Scam Samjho | Phishing & Cyber Fraud Awareness Portal",
   description: "A high-end editorial phishing awareness training and certification platform.",
 };
 
@@ -42,7 +42,7 @@ export default async function RootLayout({
             <div className="text-center absolute left-1/2 transform -translate-x-1/2 pointer-events-none md:pointer-events-auto">
               <Link href="/">
                 <span className="font-display text-2xl md:text-3xl font-extrabold tracking-tighter uppercase text-ink select-none">
-                  CYBER·SECURE
+                  SCAM·SAMJHO
                 </span>
               </Link>
             </div>
@@ -60,14 +60,14 @@ export default async function RootLayout({
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex flex-col gap-2">
               <span className="font-display text-xl font-bold tracking-tighter uppercase text-on-primary">
-                CYBER·SECURE
+                SCAM·SAMJHO
               </span>
               <p className="text-xs text-body font-sans max-w-sm">
                 Designed under strict editorial standards to empower professionals in identifying digital threats.
               </p>
             </div>
             <div className="text-xs text-body font-sans">
-              © {new Date().getFullYear()} Cyber Secure Inc. All rights reserved.
+              © {new Date().getFullYear()} Scam Samjho. All rights reserved.
             </div>
           </div>
         </footer>

@@ -1,4 +1,4 @@
-# Cyber Secure (`cyber_web` / `Cyber_Sathi`) — Technical & Product Specification
+# Scam Samjho (`cyber_web` / `Cyber_Sathi`) — Technical & Product Specification
 
 > **Purpose of this document:** A complete, code-verified reference covering what this project does, its full technology stack, architecture, database schema, API surface, UI/UX design system, known gaps, and a roadmap for future enhancements.
 
@@ -6,7 +6,7 @@
 
 ## 1. Project Overview
 
-**CYBER·SECURE** (repository name: `cyber_web`, branded in `README.md` as `Cyber_Sathi` and in the UI as **CYBER·SECURE | Phishing Awareness Portal**) is a full-stack interactive cybersecurity awareness training, simulation, certification, and AI-mentored learning platform.
+**SCAM·SAMJHO** (repository name: `cyber_web`, formerly referenced as `Cyber_Sathi` / `CYBER·SECURE` and in the UI as **SCAM·SAMJHO | Phishing & Cyber Fraud Awareness Portal**) is a full-stack interactive cybersecurity awareness training, simulation, certification, and AI-mentored learning platform.
 
 ### Core Value Proposition
 Rather than relying on static multiple-choice quizzes, users inspect realistic simulated communications (**Emails**, **SMS / Text Messages**, **Fake Advertisements**, and **Webpages**), click directly on suspicious elements (spoofed domains, urgency phrases, deceptive links, attachments, unrealistic pricing) to flag anomalies, and classify each scenario as **Phishing** or **Legitimate**.
