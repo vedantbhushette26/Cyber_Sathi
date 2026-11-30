@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { comparePassword, signToken } from '@/lib/auth';
+import { checkRateLimit, getClientKey } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
+    const retryAfter = checkRateLimit(`signin:${getClientKey(req)}`, 10, 15 * 60 * 1000);
+    if (retryAfter) {
+      return NextResponse.json({ error: 'Too many sign-in attempts' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    }
     const { email, password } = await req.json();
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || email.length > 320 || password.length > 200) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 

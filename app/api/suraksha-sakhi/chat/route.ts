@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { checkRateLimit, getClientKey } from '@/lib/rateLimit';
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -145,6 +146,10 @@ Make each tip specific, actionable, and relevant to their situation.`;
 
 export async function POST(req: Request) {
   try {
+    const retryAfter = checkRateLimit(`chat:${getClientKey(req)}`, 20, 60 * 1000);
+    if (retryAfter) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    }
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
