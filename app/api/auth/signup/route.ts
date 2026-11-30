@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/auth';
+import { checkRateLimit, getClientKey } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
+    const retryAfter = checkRateLimit(`signup:${getClientKey(req)}`, 5, 60 * 60 * 1000);
+    if (retryAfter) {
+      return NextResponse.json({ error: 'Too many signup attempts' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    }
     const { email, password, name } = await req.json();
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || email.length > 320 || password.length < 12 || password.length > 200) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 
@@ -21,16 +26,12 @@ export async function POST(req: Request) {
 
     const passwordHash = await hashPassword(password);
 
-    // Default first user as Admin for testing convenience, others as User
-    const userCount = await prisma.user.count();
-    const role = userCount === 0 ? 'ADMIN' : 'USER';
-
     const newUser = await prisma.user.create({
       data: {
         email,
         name: name || email.split('@')[0],
         passwordHash,
-        role,
+        role: 'USER',
       },
     });
 

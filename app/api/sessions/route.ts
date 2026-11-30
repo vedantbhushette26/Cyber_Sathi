@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { checkRateLimit, getClientKey } from '@/lib/rateLimit';
 
 function generateCertCode() {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -15,6 +16,10 @@ function generateCertCode() {
 
 export async function POST(req: Request) {
   try {
+    const retryAfter = checkRateLimit(`sessions:${getClientKey(req)}`, 20, 60 * 1000);
+    if (retryAfter) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    }
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -22,14 +27,32 @@ export async function POST(req: Request) {
 
     const { results } = await req.json(); // Array of { scenarioId, userClassification, flaggedElements }
 
-    if (!results || !Array.isArray(results) || results.length === 0) {
+    if (!Array.isArray(results) || results.length === 0 || results.length > 8) {
       return NextResponse.json({ error: 'Invalid results payload' }, { status: 400 });
     }
 
-    const scenarioIds = results.map(r => r.scenarioId);
+    const validResults = results.every((result) =>
+      result &&
+      typeof result.scenarioId === 'string' &&
+      result.scenarioId.length > 0 &&
+      typeof result.userClassification === 'boolean' &&
+      (result.flaggedElements === undefined ||
+        (Array.isArray(result.flaggedElements) &&
+          result.flaggedElements.length <= 100 &&
+          result.flaggedElements.every((element: unknown) => typeof element === 'string')))
+    );
+    const scenarioIds = results.map((result) => result.scenarioId);
+    if (!validResults || new Set(scenarioIds).size !== scenarioIds.length) {
+      return NextResponse.json({ error: 'Invalid results payload' }, { status: 400 });
+    }
+
     const dbScenarios = await prisma.scenario.findMany({
       where: { id: { in: scenarioIds } }
     });
+
+    if (dbScenarios.length !== scenarioIds.length) {
+      return NextResponse.json({ error: 'One or more scenarios are invalid' }, { status: 400 });
+    }
 
     const scenarioMap = new Map(dbScenarios.map(s => [s.id, s]));
 
@@ -58,7 +81,7 @@ export async function POST(req: Request) {
       });
     }
 
-    const totalScenarios = results.length;
+    const totalScenarios = feedbackData.length;
     
     // Database Transaction to ensure consistency
     const session = await prisma.$transaction(async (tx) => {

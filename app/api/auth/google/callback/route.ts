@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
 
@@ -65,6 +66,11 @@ export async function GET(req: Request) {
     }
 
     if (!code) {
+      return NextResponse.redirect(new URL('/auth/signin?error=oauth_failed', appUrl));
+    }
+
+    const expectedState = (await cookies()).get('oauth_state')?.value;
+    if (!state || !expectedState || state !== expectedState) {
       return NextResponse.redirect(new URL('/auth/signin?error=oauth_failed', appUrl));
     }
 
